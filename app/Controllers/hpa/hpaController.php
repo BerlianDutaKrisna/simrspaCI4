@@ -22,6 +22,7 @@ use App\Models\Hpa\Proses\Pencetakan_hpa;
 use App\Models\Hpa\Mutu_hpa;
 use App\Models\GambarModel;
 use App\Models\FotoMakroskopisModel;
+use App\Models\Hpa\FotoMikroskopisModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
 use Exception;
 
@@ -47,6 +48,7 @@ class HpaController extends BaseController
     protected $mutu_hpa;
     protected $gambarModel;
     protected $fotoModel;
+    protected $fotoMikroskopisModel;
     protected $validation;
 
     public function __construct()
@@ -70,6 +72,7 @@ class HpaController extends BaseController
         $this->mutu_hpa = new Mutu_hpa();
         $this->gambarModel = new GambarModel();
         $this->fotoModel = new FotoMakroskopisModel();
+        $this->fotoMikroskopisModel = new FotoMikroskopisModel();
         $this->validation =  \Config\Services::validation();
     }
 
@@ -637,6 +640,7 @@ class HpaController extends BaseController
         $users = $this->usersModel->where('status_user', 'Dokter')->findAll();
         $gambar = $this->gambarModel->getByHpa($id_hpa);
         $foto = $this->fotoModel->getByHpa($id_hpa);
+        $foto_mikroskopis = $this->fotoMikroskopisModel->getByHpa($id_hpa);
         // Persiapkan data yang akan dikirim ke view
         $data = [
             'id_user'  => session()->get('id_user'),
@@ -653,6 +657,7 @@ class HpaController extends BaseController
             'users'           => $users,
             'gambar'          => $gambar,
             'foto'            => $foto,
+            'foto_mikroskopis' => $foto_mikroskopis,
             'permintaan'      => $permintaan ?? [],
         ];
 
@@ -1411,16 +1416,15 @@ class HpaController extends BaseController
     public function uploadFotoMikroskopis($id_hpa)
     {
         date_default_timezone_set('Asia/Jakarta');
-        $hpaModel = new HpaModel();
+        $hpa = $this->hpaModel->find($id_hpa);
+        if (!$hpa) {
+            return redirect()->back()->with('error', 'Data HPA tidak ditemukan.');
+        }
 
-        // Ambil data HPA untuk mendapatkan nama file lama
-        $hpa = $hpaModel->find($id_hpa);
-
-        // Validasi input file
         $validation = \Config\Services::validation();
         $validation->setRules([
             'foto_mikroskopis_hpa' => [
-                'rules' => 'uploaded[foto_mikroskopis_hpa]|ext_in[foto_mikroskopis_hpa,jpg,jpeg,png]|max_size[foto_mikroskopis_hpa,5000]', // 5MB max size
+                'rules' => 'uploaded[foto_mikroskopis_hpa]|ext_in[foto_mikroskopis_hpa,jpg,jpeg,png]',
                 'errors' => [
                     'uploaded' => 'Harap unggah file foto mikroskopis.',
                     'ext_in' => 'File harus berformat JPG, JPEG, atau PNG.',
@@ -1431,38 +1435,149 @@ class HpaController extends BaseController
         if (!$this->validate($validation->getRules())) {
             return redirect()->back()->withInput()->with('errors', $validation->getErrors());
         }
-        // Proses upload file
+
         $file = $this->request->getFile('foto_mikroskopis_hpa');
-        if ($file->isValid() && !$file->hasMoved()) {
-            // Generate nama file baru berdasarkan waktu
-            $newFileName = date('HisdmY') . '.' . $file->getExtension();
-            // Tentukan folder tujuan upload
-            $uploadPath = ROOTPATH . 'public/uploads/hpa/mikroskopis/';
-            // Pastikan folder tujuan ada
-            if (!is_dir($uploadPath)) {
-                mkdir($uploadPath, 0777, true); // Membuat folder jika belum ada
-            }
-            // Hapus file lama jika ada
-            if (!empty($hpa['foto_mikroskopis_hpa'])) {
-                $oldFilePath = $uploadPath . $hpa['foto_mikroskopis_hpa'];
-                if (file_exists($oldFilePath)) {
-                    unlink($oldFilePath); // Hapus file lama
-                }
-            }
-            // Pindahkan file baru ke folder tujuan dengan nama baru
-            if ($file->move($uploadPath, $newFileName)) {
-                // Update nama file baru di database
-                $hpaModel->update($id_hpa, ['foto_mikroskopis_hpa' => $newFileName]);
-                // Berhasil, redirect dengan pesan sukses
-                return redirect()->back()->with('success', 'Foto mikroskopis berhasil diunggah dan diperbarui.');
-            } else {
-                // Gagal memindahkan file
-                return redirect()->back()->with('error', 'Gagal mengunggah foto mikroskopis.');
-            }
-        } else {
-            // Jika file tidak valid
+        if (!$file->isValid() || $file->hasMoved()) {
             return redirect()->back()->with('error', 'File tidak valid atau tidak diunggah.');
         }
+
+        $uploadPath = ROOTPATH . 'public/uploads/hpa/mikroskopis/';
+        if (!is_dir($uploadPath) && !mkdir($uploadPath, 0777, true) && !is_dir($uploadPath)) {
+            return redirect()->back()->with('error', 'Folder penyimpanan foto mikroskopis tidak dapat dibuat.');
+        }
+
+        preg_match('/H\.(\d+)\/\d+/', $hpa['kode_hpa'], $matches);
+        $kode_hpa = $matches[1] ?? '000';
+        $lastFoto = $this->fotoMikroskopisModel
+            ->orderBy('id_foto_mikroskopis', 'DESC')
+            ->first();
+        $nextId = $lastFoto ? $lastFoto['id_foto_mikroskopis'] + 1 : 1;
+        $newFileName = $kode_hpa . date('dmY') . $nextId . '.' . $file->getExtension();
+
+        $imageSize = getimagesize($file->getTempName());
+        if ($imageSize === false) {
+            return redirect()->back()->with('error', 'File yang diunggah bukan gambar yang valid.');
+        }
+
+        $finalPath = $uploadPath . $newFileName;
+        if ($imageSize[1] > $imageSize[0]) {
+            $imageData = file_get_contents($file->getTempName());
+            if ($imageData === false) {
+                return redirect()->back()->with('error', 'File foto mikroskopis tidak dapat dibaca.');
+            }
+            $image = imagecreatefromstring($imageData);
+            if ($image === false) {
+                return redirect()->back()->with('error', 'Gambar tidak dapat diproses.');
+            }
+
+            $rotatedImage = imagerotate($image, -90, 0);
+            imagedestroy($image);
+            if ($rotatedImage === false) {
+                return redirect()->back()->with('error', 'Orientasi gambar tidak dapat diproses.');
+            }
+
+            $saved = in_array($file->getExtension(), ['jpg', 'jpeg'], true)
+                ? imagejpeg($rotatedImage, $finalPath, 90)
+                : imagepng($rotatedImage, $finalPath);
+            imagedestroy($rotatedImage);
+        } else {
+            $saved = $file->move($uploadPath, $newFileName);
+        }
+
+        if (!$saved) {
+            if (is_file($finalPath)) {
+                unlink($finalPath);
+            }
+            return redirect()->back()->with('error', 'Gagal mengunggah foto mikroskopis.');
+        }
+
+        $fotoId = $this->fotoMikroskopisModel->insert([
+            'id_hpa' => $id_hpa,
+            'nama_file' => $newFileName,
+            'keterangan' => $this->request->getPost('keterangan_foto_mikroskopis'),
+        ], true);
+
+        if (!$fotoId || !$this->hpaModel->update($id_hpa, ['foto_mikroskopis_hpa' => $newFileName])) {
+            if (is_file($finalPath)) {
+                unlink($finalPath);
+            }
+            if ($fotoId) {
+                $this->fotoMikroskopisModel->delete($fotoId);
+            }
+            return redirect()->back()->with('error', 'Data foto mikroskopis gagal disimpan.');
+        }
+
+        return redirect()->back()->with('success', 'Foto mikroskopis berhasil diunggah.');
+    }
+
+    public function deleteFotoMikroskopis($id_foto_mikroskopis)
+    {
+        $foto = $this->fotoMikroskopisModel->find($id_foto_mikroskopis);
+        if (!$foto) {
+            return redirect()->back()->with('error', 'Foto mikroskopis tidak ditemukan.');
+        }
+
+        $path = ROOTPATH . 'public/uploads/hpa/mikroskopis/' . $foto['nama_file'];
+        $remainingFoto = $this->fotoMikroskopisModel
+            ->where('id_hpa', $foto['id_hpa'])
+            ->where('id_foto_mikroskopis !=', $id_foto_mikroskopis)
+            ->orderBy('id_foto_mikroskopis', 'DESC')
+            ->first();
+        $nextLegacyFilename = $remainingFoto['nama_file'] ?? null;
+
+        if (!$this->hpaModel->update($foto['id_hpa'], ['foto_mikroskopis_hpa' => $nextLegacyFilename])) {
+            return redirect()->back()->with('error', 'Data foto mikroskopis gagal diperbarui.');
+        }
+        if (!$this->fotoMikroskopisModel->delete($id_foto_mikroskopis)) {
+            return redirect()->back()->with('error', 'Foto mikroskopis gagal dihapus.');
+        }
+
+        $duplicateFoto = $this->fotoMikroskopisModel
+            ->where('nama_file', $foto['nama_file'])
+            ->first();
+        $legacyReference = $this->hpaModel
+            ->where('foto_mikroskopis_hpa', $foto['nama_file'])
+            ->first();
+        if (!$duplicateFoto && !$legacyReference && is_file($path) && !unlink($path)) {
+            return redirect()->back()->with('error', 'Data foto dihapus, tetapi file gagal dihapus.');
+        }
+
+        return redirect()->back()->with('success', 'Foto mikroskopis berhasil dihapus.');
+    }
+
+    public function updateKeteranganFotoMikroskopis($id_foto_mikroskopis)
+    {
+        if (!$this->request->isAJAX()) {
+            return $this->response->setJSON([
+                'status' => 'error',
+                'message' => 'Invalid request',
+            ]);
+        }
+
+        $foto = $this->fotoMikroskopisModel->find($id_foto_mikroskopis);
+        if (!$foto) {
+            return $this->response->setJSON([
+                'status' => 'error',
+                'message' => 'Foto mikroskopis tidak ditemukan.',
+            ]);
+        }
+
+        $keterangan = $this->request->getPost('keterangan');
+        if ($keterangan === null) {
+            return $this->response->setJSON([
+                'status' => 'error',
+                'message' => 'Keterangan kosong',
+            ]);
+        }
+
+        if (!$this->fotoMikroskopisModel->update($id_foto_mikroskopis, ['keterangan' => $keterangan])) {
+            return $this->response->setJSON([
+                'status' => 'error',
+                'message' => 'Keterangan gagal disimpan.',
+            ]);
+        }
+
+        return $this->response->setJSON(['status' => 'success']);
     }
 
     public function laporan_pemeriksaan()

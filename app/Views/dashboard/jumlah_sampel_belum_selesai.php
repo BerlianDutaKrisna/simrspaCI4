@@ -213,6 +213,37 @@
 </div>
 
 <script>
+    function showKoneksiStatus(data) {
+        const dialog = document.createElement('dialog');
+        dialog.style.cssText = 'max-width: 90vw; width: 700px; border: 0; border-radius: .5rem; padding: 1.5rem; box-shadow: 0 1rem 3rem rgba(0,0,0,.3);';
+
+        const title = document.createElement('h5');
+        title.textContent = data.status === 'success' ? 'Koneksi berhasil' : 'Koneksi gagal';
+        dialog.appendChild(title);
+
+        data.message.split('\n').forEach(line => {
+            const paragraph = document.createElement('p');
+            paragraph.textContent = line;
+            if (line.includes('Tidak tersambung')) {
+                paragraph.style.color = '#dc3545';
+            } else if (line.includes('Tersambung')) {
+                paragraph.style.color = '#28a745';
+            }
+            dialog.appendChild(paragraph);
+        });
+
+        const closeButton = document.createElement('button');
+        closeButton.type = 'button';
+        closeButton.className = 'btn btn-secondary';
+        closeButton.textContent = 'Tutup';
+        closeButton.addEventListener('click', () => dialog.close());
+        dialog.appendChild(closeButton);
+
+        dialog.addEventListener('close', () => dialog.remove(), { once: true });
+        document.body.appendChild(dialog);
+        dialog.showModal();
+    }
+
     document.getElementById('cekKoneksiLink').addEventListener('click', function(e) {
         e.preventDefault();
         this.style.pointerEvents = 'none';
@@ -223,11 +254,7 @@
         fetch('<?= base_url('api/koneksi') ?>')
             .then(res => res.json())
             .then(data => {
-                if (data.status === 'success') {
-                    alert('Koneksi berhasil:\n' + data.message);
-                } else {
-                    alert('Koneksi gagal:\n' + data.message);
-                }
+                showKoneksiStatus(data);
             })
             .catch(() => alert('Terjadi kesalahan saat cek koneksi.'));
     });

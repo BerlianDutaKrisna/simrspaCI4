@@ -269,27 +269,98 @@
 
                 <!-- Kolom Foto Mikroskopis -->
                 <div class="form-group row">
-                    <label class="col-sm-2 col-form-label">Foto Mikroskopis</label>
+                    <label class="col-sm-2 col-form-label font-weight-bold text-primary">
+                        <i class="fas fa-microscope mr-1"></i> Foto Mikroskopis
+                    </label>
                     <div class="col-sm-6">
-                        <img src="<?= $hpa['foto_mikroskopis_hpa'] !== null
-                                        ? base_url('uploads/hpa/mikroskopis/' . $hpa['foto_mikroskopis_hpa'])
-                                        : base_url('img/no_photo.jpg') ?>"
-                            width="200"
-                            alt="Foto Mikroskopis"
-                            class="img-thumbnail"
-                            id="fotoMikroskopis"
-                            data-toggle="modal"
-                            data-target="#fotoModal">
-                        <input type="file" name="foto_mikroskopis_hpa" id="foto_mikroskopis_hpa" class="form-control form-control-user mt-2">
-                        <button type="submit" class="btn btn-primary mt-2"
-                            formaction="<?= base_url('hpa/uploadFotoMikroskopis/' . $hpa['id_hpa']); ?>">
-                            <i class="fas fa-cloud-upload-alt"></i> Upload
-                        </button>
+                        <!-- Wrapper Highlight murni menggunakan Bootstrap -->
+                        <div class="p-3 bg-light border border-primary rounded shadow-sm">
+
+                            <!-- Header & Badge -->
+                            <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-3">
+                                <h6 class="m-0 font-weight-bold text-primary">Daftar Foto Mikroskopis</h6>
+                                <span class="badge badge-primary px-2 py-1">Galeri Mikroskopis</span>
+                            </div>
+
+                            <!-- Galeri Foto -->
+                            <div class="row">
+                                <?php if (!empty($foto_mikroskopis)) : ?>
+                                    <?php foreach ($foto_mikroskopis as $f) : ?>
+                                        <div class="col-md-4 mb-3">
+                                            <div class="card shadow-sm border-primary h-100">
+                                                <div class="image-wrapper">
+                                                    <img
+                                                        src="<?= base_url('uploads/hpa/mikroskopis/' . $f['nama_file']) ?>"
+                                                        class="card-img-top uniform-img foto-thumbnail"
+                                                        alt="Foto Mikroskopis">
+                                                </div>
+                                                <div class="card-body p-2">
+                                                    <input type="text"
+                                                        class="form-control form-control-sm mb-2 keterangan-foto-mikroskopis-input"
+                                                        data-id="<?= $f['id_foto_mikroskopis'] ?>"
+                                                        value="<?= esc($f['keterangan'] ?? '') ?>"
+                                                        placeholder="Keterangan...">
+                                                    <div class="d-flex justify-content-between">
+                                                        <a href="<?= base_url('hpa/deleteFotoMikroskopis/' . $f['id_foto_mikroskopis']) ?>"
+                                                            class="btn btn-danger btn-sm"
+                                                            onclick="return confirm('Hapus foto ini?')">
+                                                            <i class="fas fa-trash"></i> Hapus
+                                                        </a>
+                                                        <button type="button"
+                                                            class="btn btn-success btn-sm btn-update-keterangan-foto-mikroskopis"
+                                                            data-id="<?= $f['id_foto_mikroskopis'] ?>">
+                                                            <i class="fas fa-save"></i> Simpan
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    <?php endforeach; ?>
+                                <?php else : ?>
+                                    <div class="col-12">
+                                        <div class="card border-dashed border-secondary bg-white shadow-sm">
+                                            <div class="card-body py-4 text-center">
+                                                <div class="d-inline-flex align-items-center justify-content-center bg-light border rounded-circle mb-2" style="width: 72px; height: 72px;">
+                                                    <i class="fas fa-microscope fa-2x text-muted"></i>
+                                                </div>
+                                                <div class="font-weight-bold text-dark small">Preview Foto Mikroskopis</div>
+                                                <div class="text-muted small mt-1">Belum ada foto mikroskopis yang diunggah.</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+
+                            <hr class="my-3">
+
+                            <!-- Form Upload -->
+                            <div class="bg-white p-3 rounded border">
+                                <label class="font-weight-bold small text-dark mb-1">Upload Foto Baru</label>
+                                <input type="file"
+                                    name="foto_mikroskopis_hpa"
+                                    id="foto_mikroskopis_hpa"
+                                    accept="image/jpeg,image/png"
+                                    class="form-control-file border p-1 rounded w-100">
+
+                                <label class="mt-3 font-weight-bold small text-dark mb-1">Keterangan Foto Mikroskopis</label>
+                                <input type="text"
+                                    name="keterangan_foto_mikroskopis"
+                                    class="form-control form-control-sm"
+                                    placeholder="Masukkan keterangan gambar...">
+
+                                <button type="submit"
+                                    class="btn btn-primary btn-sm mt-3 btn-upload"
+                                    formaction="<?= base_url('hpa/uploadFotoMikroskopis/' . $hpa['id_hpa']); ?>">
+                                    <i class="fas fa-cloud-upload-alt mr-1"></i> Upload Foto
+                                </button>
+                            </div>
+
+                        </div>
                     </div>
                 </div>
 
                 <!-- Kolom Mikroskopis -->
-                <div class="form-group row">
+                <div class="form-group row mt-4">
                     <label class="col-sm-2 col-form-label">Mikroskopis</label>
                     <div class="col-sm-10">
                         <textarea class="form-control summernote" name="mikroskopis_hpa" id="mikroskopis_hpa"><?= $hpa['mikroskopis_hpa'] ?? '' ?></textarea>
@@ -602,6 +673,45 @@
                 }
                 `;
     document.head.appendChild(style);
+</script>
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        document.querySelectorAll(".btn-update-keterangan-foto-mikroskopis").forEach(btn => {
+            btn.addEventListener("click", function() {
+                const id = this.dataset.id;
+                const input = document.querySelector(
+                    '.keterangan-foto-mikroskopis-input[data-id="' + id + '"]'
+                );
+                if (!input) {
+                    alert("Input keterangan tidak ditemukan");
+                    return;
+                }
+                fetch("<?= base_url('hpa/updateKeteranganFotoMikroskopis/') ?>" + id, {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/x-www-form-urlencoded",
+                            "X-Requested-With": "XMLHttpRequest"
+                        },
+                        body: new URLSearchParams({
+                            keterangan: input.value,
+                            "<?= csrf_token() ?>": "<?= csrf_hash() ?>"
+                        })
+                    })
+                    .then(res => res.json())
+                    .then(res => {
+                        if (res.status === "success") {
+                            alert("Keterangan foto mikroskopis berhasil disimpan");
+                        } else {
+                            alert(res.message ?? "Gagal menyimpan keterangan");
+                        }
+                    })
+                    .catch(err => {
+                        console.error(err);
+                        alert("Terjadi kesalahan server");
+                    });
+            });
+        });
+    });
 </script>
 <script>
     document.addEventListener("DOMContentLoaded", function() {

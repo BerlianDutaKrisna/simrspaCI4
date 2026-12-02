@@ -94,6 +94,8 @@ $routes->group('hpa', ['namespace' => 'App\Controllers\Hpa'], function ($routes)
     $routes->post('update_status', 'HpaController::update_status');
     $routes->post('update_jumlah_slide', 'HpaController::update_jumlah_slide');
     $routes->post('uploadFotoMikroskopis/(:segment)', 'HpaController::uploadFotoMikroskopis/$1');
+    $routes->get('deleteFotoMikroskopis/(:num)', 'HpaController::deleteFotoMikroskopis/$1');
+    $routes->post('updateKeteranganFotoMikroskopis/(:num)', 'HpaController::updateKeteranganFotoMikroskopis/$1');
     $routes->get('laporan_pemeriksaan', 'HpaController::laporan_pemeriksaan');
     $routes->get('laporan_mutu', 'HpaController::laporan_mutu');
     $routes->get('laporan_kerja', 'HpaController::laporan_kerja');

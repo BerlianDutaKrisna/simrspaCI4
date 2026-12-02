@@ -13,15 +13,26 @@ class Koneksi extends ResourceController
     {
         $ip1 = 'http://10.250.10.107';
         $ip2 = 'http://172.20.29.240';
+        $api1 = 'http://10.250.10.107/apibdrs/apibdrs';
+        $api2 = 'http://172.20.29.240/apibdrs/apibdrs';
 
         $status1 = $this->pingUrl($ip1);
         $status2 = $this->pingUrl($ip2);
+        $statusApi1 = $this->pingUrl($api1);
+        $statusApi2 = $this->pingUrl($api2);
 
         $message = "Status koneksi:\n";
         $message .= "$ip1 => " . ($status1 ? "Tersambung" : "Tidak tersambung") . "\n";
-        $message .= "$ip2 => " . ($status2 ? "Tersambung" : "Tidak tersambung");
+        $message .= "$ip2 => " . ($status2 ? "Tersambung" : "Tidak tersambung") . "\n";
+        $message .= "$api1 [SimrsController::permintaan -> SimrsModel::getPermintaan] => "
+            . ($statusApi1 ? "getPermintaanTersambung" : "Tidak tersambung") . "\n";
+        $message .= "$api2 [SimrsController::modal_search -> SimrsModel::getKunjunganPasienByNorm; "
+            . "SimrsModel::getPemeriksaanPasien, getKunjunganPasien, getKunjunganPasiebByNorm, getKunjunganHariIni] => "
+            . ($statusApi2
+                ? "getKunjunganPasienByNormTersambung"
+                : "Tidak tersambung");
 
-        if ($status1 && $status2) {
+        if ($status1 && $status2 && $statusApi1 && $statusApi2) {
             return $this->respond([
                 'status' => 'success',
                 'message' => $message
