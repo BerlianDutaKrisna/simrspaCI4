@@ -22,6 +22,11 @@ class IcdoController extends BaseController
     public function searchTopografi()
     {
         $q = $this->request->getGet('q');
+        if (!is_string($q) || trim($q) === '') {
+            return $this->response->setJSON([]);
+        }
+        $q = trim($q);
+
         $results = $this->topografiModel->search($q);
         // tampilkan kode + nama seperti "C50 - BREAST"
         $data = array_map(function ($item) {
@@ -39,6 +44,11 @@ class IcdoController extends BaseController
     public function searchMorfologi()
     {
         $q = $this->request->getGet('q');
+        if (!is_string($q) || trim($q) === '') {
+            return $this->response->setJSON([]);
+        }
+        $q = trim($q);
+
         $results = $this->morfologiModel->search($q);
         $data = array_map(function ($item) {
             return ['id' => $item['id'], 'text' => $item['kode_morfologi'] . ' - ' . $item['nama_morfologi']];

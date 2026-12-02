@@ -547,5 +547,5 @@ $routes->group('mutu_ihc', ['namespace' => 'App\Controllers\Ihc'], function ($ro
     $routes->post('update', 'mutu::update');
 });
 
-$routes->get('icdo-topografi/search', 'IcdoController::searchTopografi');
-$routes->get('icdo-morfologi/search', 'IcdoController::searchMorfologi');
+$routes->get('icdo-topografi/search', 'IcdoController::searchTopografi', ['filter' => 'auth']);
+$routes->get('icdo-morfologi/search', 'IcdoController::searchMorfologi', ['filter' => 'auth']);
