@@ -20,6 +20,8 @@ let currentStroke = null;
 let isDrawingAnatomy = false;
 let anatomyColor = '#dc3545';
 let anatomyLineWidth = 4;
+let anatomyBaseImage = null;
+let anatomyCanvasDirty = false;
 
 // ==========================================
 // 2. FUNGSI HELPER UMUM
@@ -126,9 +128,15 @@ function initAnatomyCanvas() {
     anatomyCtx = anatomyCanvas.getContext('2d');
 
     // Tentukan gender awal berdasarkan data pasien
+    let assessmentGender = window.fnabConfig?.assessmentGender;
     let patientJk = (window.fnabConfig && window.fnabConfig.jenisKelaminPasien) ? window.fnabConfig.jenisKelaminPasien : (document.querySelector('input[name="jenis_kelamin_pasien"]')?.value || "");
-    let isPerempuan = patientJk.trim().toUpperCase().startsWith('P') || patientJk.trim().toUpperCase() === 'PEREMPUAN';
+    let isPerempuan = assessmentGender ? assessmentGender === 'P' : (patientJk.trim().toUpperCase().startsWith('P') || patientJk.trim().toUpperCase() === 'PEREMPUAN');
     currentAnatomyGender = isPerempuan ? 'P' : 'L';
+
+    let savedImage = document.getElementById('pemeriksaan_fisik_gambar')?.value || '';
+    if (savedImage) {
+        restoreAnatomyImage(savedImage);
+    }
 
     // Set tombol radio toggle
     let labelLaki = document.getElementById('label-bg-laki');
@@ -156,7 +164,7 @@ function initAnatomyCanvas() {
     window.addEventListener('touchcancel', stopAnatomyDraw, { passive: false });
 
     // Load background awal
-    changeAnatomyBg(currentAnatomyGender);
+    changeAnatomyBg(currentAnatomyGender, false);
 }
 
 /**
@@ -185,6 +193,7 @@ function getAnatomyPos(e) {
 function startAnatomyDraw(e) {
     if (e.cancelable) e.preventDefault();
     isDrawingAnatomy = true;
+    anatomyCanvasDirty = true;
     let pos = getAnatomyPos(e);
     currentStroke = {
         color: anatomyColor,
@@ -228,6 +237,10 @@ function redrawAnatomyCanvas() {
         anatomyCtx.fillRect(0, 0, anatomyCanvas.width, anatomyCanvas.height);
     }
 
+    if (anatomyBaseImage && anatomyBaseImage.complete && anatomyBaseImage.naturalWidth !== 0) {
+        anatomyCtx.drawImage(anatomyBaseImage, 0, 0, anatomyCanvas.width, anatomyCanvas.height);
+    }
+
     // 2. Gambar semua goresan
     for (let i = 0; i < anatomyStrokes.length; i++) {
         let stroke = anatomyStrokes[i];
@@ -261,16 +274,33 @@ function redrawAnatomyCanvas() {
  */
 function updateAnatomyHiddenInput() {
     let hidden = document.getElementById('pemeriksaan_fisik_gambar');
-    if (hidden && anatomyCanvas) {
+    if (hidden && anatomyCanvas && anatomyCanvasDirty) {
         hidden.value = anatomyCanvas.toDataURL('image/png');
     }
+}
+
+function restoreAnatomyImage(imageData) {
+    if (!imageData) return;
+
+    anatomyBaseImage = new Image();
+    anatomyBaseImage.onload = function() {
+        if (anatomyCanvas && anatomyCtx) {
+            redrawAnatomyCanvas();
+        }
+    };
+    anatomyBaseImage.src = imageData;
 }
 
 /**
  * Ganti background anatomi antara Laki-laki / Perempuan
  */
-function changeAnatomyBg(gender) {
+function changeAnatomyBg(gender, userInitiated = true) {
     currentAnatomyGender = gender;
+    if (userInitiated) {
+        anatomyCanvasDirty = true;
+        anatomyBaseImage = null;
+        anatomyStrokes = [];
+    }
     let imgUrl = gender === 'P' ?
         (window.fnabConfig?.imgPerempuan || '/img/GambarPerempuan.png') :
         (window.fnabConfig?.imgLaki || '/img/GambarLakiLaki.png');
@@ -328,6 +358,7 @@ function setAnatomyLineWidth(width, btn) {
  */
 function undoAnatomyDraw() {
     if (anatomyStrokes.length > 0) {
+        anatomyCanvasDirty = true;
         anatomyStrokes.pop();
         redrawAnatomyCanvas();
     }
@@ -338,6 +369,8 @@ function undoAnatomyDraw() {
  */
 function resetAnatomyCanvas() {
     if (confirm("Hapus semua tanda/coretan pada gambar anatomi?")) {
+        anatomyCanvasDirty = true;
+        anatomyBaseImage = null;
         anatomyStrokes = [];
         redrawAnatomyCanvas();
     }
@@ -720,7 +753,7 @@ function restoreSignatureData(sigObj) {
             let val = parsedJson[f] || sigObj[f] || '';
             if (val) {
                 let el = document.querySelector(`[name="${f}"]`);
-                if (el) el.value = val;
+                if (el && !el.value) el.value = val;
             }
         });
 
@@ -728,17 +761,10 @@ function restoreSignatureData(sigObj) {
         let savedAnatomyImg = parsedJson.pemeriksaan_fisik_gambar || sigObj.pemeriksaan_fisik_gambar || '';
         if (savedAnatomyImg && savedAnatomyImg.trim() !== '') {
             let hiddenAnatomy = document.getElementById('pemeriksaan_fisik_gambar');
-            if (hiddenAnatomy) hiddenAnatomy.value = savedAnatomyImg;
-
-            let restoredImg = new Image();
-            restoredImg.crossOrigin = 'Anonymous';
-            restoredImg.onload = function() {
-                if (anatomyCanvas && anatomyCtx) {
-                    anatomyCtx.clearRect(0, 0, anatomyCanvas.width, anatomyCanvas.height);
-                    anatomyCtx.drawImage(restoredImg, 0, 0, anatomyCanvas.width, anatomyCanvas.height);
-                }
-            };
-            restoredImg.src = savedAnatomyImg;
+            if (hiddenAnatomy && !hiddenAnatomy.value) {
+                hiddenAnatomy.value = savedAnatomyImg;
+                restoreAnatomyImage(savedAnatomyImg);
+            }
         }
 
     } catch (e) {

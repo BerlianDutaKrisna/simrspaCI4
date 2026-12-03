@@ -1,6 +1,12 @@
 <?= $this->include('templates/frs/header_edit'); ?>
 <?= $this->include('templates/dashboard/navbar_dashboard'); ?>
 
+<?php
+$bgGenderAnatomy = $pengkajianAwalMedis['bg_gender_anatomy'] ?? (
+    strtoupper(substr((string) ($frs['jenis_kelamin_pasien'] ?? ''), 0, 1)) === 'P' ? 'P' : 'L'
+);
+?>
+
 <div class="container-fluid">
     <div class="card-header py-3">
         <h6 class="m-0 font-weight-bold text-primary">Edit Makroskopis</h6>
@@ -95,15 +101,15 @@
                     <h5 class="font-weight-bold border-bottom pb-2 mb-3 mt-2">Data Medis (Anamnesis)</h5>
                     <div class="form-group">
                         <label>1. Keluhan Utama</label>
-                        <textarea class="form-control" name="keluhan_utama" rows="3" placeholder="Tuliskan keluhan utama pasien..."></textarea>
+                        <textarea class="form-control" name="keluhan_utama" rows="3" placeholder="Tuliskan keluhan utama pasien..."><?= esc($pengkajianAwalMedis['keluhan_utama'] ?? '') ?></textarea>
                     </div>
                     <div class="form-group">
                         <label>2. Riwayat Penyakit</label>
-                        <textarea class="form-control" name="riwayat_penyakit" rows="3" placeholder="Tuliskan riwayat penyakit pasien..."></textarea>
+                        <textarea class="form-control" name="riwayat_penyakit" rows="3" placeholder="Tuliskan riwayat penyakit pasien..."><?= esc($pengkajianAwalMedis['riwayat_penyakit'] ?? '') ?></textarea>
                     </div>
                     <div class="form-group">
                         <label>3. Riwayat Pengobatan</label>
-                        <textarea class="form-control" name="riwayat_pengobatan" rows="3" placeholder="Tuliskan riwayat pengobatan sebelumnya..."></textarea>
+                        <textarea class="form-control" name="riwayat_pengobatan" rows="3" placeholder="Tuliskan riwayat pengobatan sebelumnya..."><?= esc($pengkajianAwalMedis['riwayat_pengobatan'] ?? '') ?></textarea>
                     </div>
 
                     <!-- PEMERIKSAAN FISIK (CANVAS ANATOMI) -->
@@ -118,14 +124,14 @@
                                         <div class="btn-group-toggle d-flex justify-content-center w-100" data-toggle="buttons">
 
                                             <!-- Tombol Laki-laki -->
-                                            <label class="btn btn-outline-primary active mx-2 px-3 px-sm-4 shadow-sm flex-fill flex-sm-grow-0 text-center" id="label-bg-laki" onclick="changeAnatomyBg('L')" style="border-radius: 0.5rem; max-width: 200px;">
-                                                <input type="radio" name="bg_gender_anatomy" id="bg_laki" value="L" autocomplete="off" checked>
+                                            <label class="btn btn-outline-primary <?= $bgGenderAnatomy === 'L' ? 'active' : '' ?> mx-2 px-3 px-sm-4 shadow-sm flex-fill flex-sm-grow-0 text-center" id="label-bg-laki" onclick="changeAnatomyBg('L')" style="border-radius: 0.5rem; max-width: 200px;">
+                                                <input type="radio" name="bg_gender_anatomy" id="bg_laki" value="L" autocomplete="off" <?= $bgGenderAnatomy === 'L' ? 'checked' : '' ?>>
                                                 <i class="fas fa-male mr-1 mr-sm-2"></i> Laki-laki
                                             </label>
 
                                             <!-- Tombol Perempuan -->
-                                            <label class="btn btn-outline-danger mx-2 px-3 px-sm-4 shadow-sm flex-fill flex-sm-grow-0 text-center" id="label-bg-perempuan" onclick="changeAnatomyBg('P')" style="border-radius: 0.5rem; max-width: 200px;">
-                                                <input type="radio" name="bg_gender_anatomy" id="bg_perempuan" value="P" autocomplete="off">
+                                            <label class="btn btn-outline-danger <?= $bgGenderAnatomy === 'P' ? 'active' : '' ?> mx-2 px-3 px-sm-4 shadow-sm flex-fill flex-sm-grow-0 text-center" id="label-bg-perempuan" onclick="changeAnatomyBg('P')" style="border-radius: 0.5rem; max-width: 200px;">
+                                                <input type="radio" name="bg_gender_anatomy" id="bg_perempuan" value="P" autocomplete="off" <?= $bgGenderAnatomy === 'P' ? 'checked' : '' ?>>
                                                 <i class="fas fa-female mr-1 mr-sm-2"></i> Perempuan
                                             </label>
 
@@ -181,7 +187,7 @@
                             </div>
 
                             <!-- Hidden input untuk simpan base64 gambar pemeriksaan fisik -->
-                            <input type="hidden" name="pemeriksaan_fisik_gambar" id="pemeriksaan_fisik_gambar">
+                            <input type="hidden" name="pemeriksaan_fisik_gambar" id="pemeriksaan_fisik_gambar" value="<?= esc($pengkajianAwalMedis['pemeriksaan_fisik_gambar'] ?? '', 'attr') ?>">
                         </div>
                     </div>
 
@@ -189,19 +195,19 @@
                     <div class="row mt-4">
                         <div class="col-md-6 form-group">
                             <h5 class="font-weight-bold border-bottom pb-2 mb-3">Diagnosis</h5>
-                            <textarea class="form-control" name="diagnosis" rows="4" placeholder="Masukkan diagnosis..."></textarea>
+                            <textarea class="form-control" name="diagnosis" rows="4" placeholder="Masukkan diagnosis..."><?= esc($pengkajianAwalMedis['diagnosis'] ?? '') ?></textarea>
                         </div>
                         <div class="col-md-6 form-group">
                             <h5 class="font-weight-bold border-bottom pb-2 mb-3">Terapi/Tindakan</h5>
-                            <textarea class="form-control" name="terapi_tindakan" rows="4" placeholder="Masukkan terapi/tindakan..."></textarea>
+                            <textarea class="form-control" name="terapi_tindakan" rows="4" placeholder="Masukkan terapi/tindakan..."><?= esc($pengkajianAwalMedis['terapi_tindakan'] ?? '') ?></textarea>
                         </div>
                         <div class="col-md-6 form-group">
                             <h5 class="font-weight-bold border-bottom pb-2 mb-3">Rencana Kerja</h5>
-                            <textarea class="form-control" name="rencana_kerja" rows="4" placeholder="Masukkan rencana kerja..."></textarea>
+                            <textarea class="form-control" name="rencana_kerja" rows="4" placeholder="Masukkan rencana kerja..."><?= esc($pengkajianAwalMedis['rencana_kerja'] ?? '') ?></textarea>
                         </div>
                         <div class="col-md-6 form-group">
                             <h5 class="font-weight-bold border-bottom pb-2 mb-3">Catatan Penting</h5>
-                            <textarea class="form-control" name="catatan_penting" rows="4" placeholder="Tambahkan catatan penting jika ada..."></textarea>
+                            <textarea class="form-control" name="catatan_penting" rows="4" placeholder="Tambahkan catatan penting jika ada..."><?= esc($pengkajianAwalMedis['catatan_penting'] ?? '') ?></textarea>
                         </div>
                     </div>
                 </div>
@@ -209,16 +215,22 @@
 
             <!-- Tombol simpan -->
             <div class="form-group row">
-                <div class="col-sm-6 text-center mb-3">
+                <div class="col-sm-4 text-center mb-3">
                     <button type="button" class="btn btn-success btn-user w-100 mb-3" onclick="submitWithSignature()">
                         <i class="fas fa-save"></i> Simpan
                     </button>
                 </div>
-                <div class="col-sm-6 text-center">
+                <div class="col-sm-4 text-center mb-3">
                     <!-- Tombol Cetak -->
                     <button type="button" class="btn btn-info btn-user w-100 w-md-auto" onclick="cetakProses()">
                         <i class="fas fa-print"></i> Cetak
                     </button>
+                </div>
+                <div class="col-sm-4 text-center">
+                    <a class="btn btn-outline-info btn-user w-100 w-md-auto" target="_blank" rel="noopener"
+                        href="<?= esc(base_url('frs/cetak_pengkajian_awal_medis/' . ($frs['id_frs'] ?? '')), 'attr') ?>">
+                        <i class="fas fa-file-medical"></i> Cetak Pengkajian
+                    </a>
                 </div>
             </div>
         </form>
@@ -297,6 +309,7 @@
         saveSignatureUrl: <?= json_encode(base_url('signature/save')) ?>,
         updatePrintUrl: <?= json_encode(base_url('frs/update_print/' . ($frs['id_frs'] ?? ''))) ?>,
         signature: <?= !empty($signature) ? json_encode($signature) : 'null' ?>,
+        assessmentGender: <?= json_encode($bgGenderAnatomy) ?>,
         imgLaki: <?= json_encode(base_url('img/GambarLakiLaki.png')) ?>,
         imgPerempuan: <?= json_encode(base_url('img/GambarPerempuan.png')) ?>
     };

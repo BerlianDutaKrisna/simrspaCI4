@@ -5,6 +5,7 @@ namespace App\Controllers\Frs;
 use App\Controllers\BaseController;
 use App\Models\Hpa\HpaModel;
 use App\Models\Frs\FrsModel;
+use App\Models\Frs\PengkajianAwalMedisModel;
 use App\Models\Srs\SrsModel;
 use App\Models\Ihc\IhcModel;
 use App\Models\UsersModel;
@@ -44,6 +45,7 @@ class FrsController extends BaseController
     protected $pencetakan_frs;
     protected $mutu_frs;
     protected $signatureModel;
+    protected $pengkajianAwalMedisModel;
     protected $validation;
 
     public function __construct()
@@ -65,6 +67,7 @@ class FrsController extends BaseController
         $this->pencetakan_frs = new Pencetakan_frs();
         $this->mutu_frs = new Mutu_frs();
         $this->signatureModel = new SignatureModel();
+        $this->pengkajianAwalMedisModel = new PengkajianAwalMedisModel();
         $this->validation =  \Config\Services::validation();
     }
 
@@ -390,6 +393,9 @@ class FrsController extends BaseController
     {
         // Ambil data frs berdasarkan ID
         $frs = $this->frsModel->getfrsWithRelationsProses($id_frs);
+        if (!$frs) {
+            return redirect()->back()->with('message', ['error' => 'frs tidak ditemukan.']);
+        }
         $id_pasien = $frs['id_pasien'];
         // --- Riwayat API ---
         if (!empty($frs['norm_pasien'])) {
@@ -402,9 +408,11 @@ class FrsController extends BaseController
         $riwayat_frs = $this->frsModel->riwayatPemeriksaanfrs($id_pasien);
         $riwayat_srs = $this->srsModel->riwayatPemeriksaansrs($id_pasien);
         $riwayat_ihc = $this->ihcModel->riwayatPemeriksaanihc($id_pasien);
-        if (!$frs) {
-            return redirect()->back()->with('message', ['error' => 'frs tidak ditemukan.']);
-        }
+        $noRawat = $this->getPengkajianNoRawat($frs);
+        $pengkajianAwalMedis = $this->pengkajianAwalMedisModel
+            ->where('no_rawat', $noRawat)
+            ->first();
+
         // Jika field mulai_penerimaan_frs masih kosong dan ada id_penerimaan_frs
         if (!empty($frs['id_penerimaan_frs']) && empty($frs['mulai_penerimaan_frs'])) {
             $this->penerimaan_frs->update($frs['id_penerimaan_frs'], [
@@ -449,9 +457,49 @@ class FrsController extends BaseController
             'id_user'    => $this->session->get('id_user'),
             'nama_user'  => $this->session->get('nama_user'),
             'signature'  => $signatureData,
+            'pengkajianAwalMedis' => $pengkajianAwalMedis,
+            'pengkajianNoRawat' => $noRawat,
         ];
         
         return view('frs/edit_makroskopis', $data);
+    }
+
+    private function getPengkajianNoRawat(array $frs): string
+    {
+        // FRS stores the visit register as no_register; this is the no_rawat key for the assessment.
+        $noRegister = trim((string) ($frs['no_register'] ?? ''));
+        if ($noRegister !== '') {
+            return $noRegister;
+        }
+
+        if (!empty($frs['id_transaksi'])) {
+            return (string) $frs['id_transaksi'];
+        }
+
+        return 'FRS-' . (string) ($frs['id_frs'] ?? '');
+    }
+
+    public function cetak_pengkajian_awal_medis($id_frs)
+    {
+        $frs = $this->frsModel->getfrsWithRelationsProses($id_frs);
+        if (!$frs) {
+            throw PageNotFoundException::forPageNotFound('Data FRS tidak ditemukan.');
+        }
+
+        $noRawat = $this->getPengkajianNoRawat($frs);
+        $pengkajianAwalMedis = $this->pengkajianAwalMedisModel
+            ->where('no_rawat', $noRawat)
+            ->first();
+
+        if (!$pengkajianAwalMedis) {
+            return redirect()->back()->with('error', 'Data pengkajian awal medis belum tersedia.');
+        }
+
+        return view('templates/fnab/pengkajian_awal_medis', [
+            'frs' => $frs,
+            'pengkajianAwalMedis' => $pengkajianAwalMedis,
+            'pengkajianNoRawat' => $noRawat,
+        ]);
     }
 
     // Menampilkan form edit frs mikroskopis
@@ -852,6 +900,75 @@ class FrsController extends BaseController
         }
         // Ambil semua data POST
         $data = $this->request->getPost();
+        $redirect = $data['redirect'] ?? null;
+
+        if ($redirect === 'edit_makroskopis') {
+            $frs = $this->frsModel->find($id_frs);
+            if (!$frs) {
+                return redirect()->back()->with('error', 'Data FRS tidak ditemukan.');
+            }
+
+            $noRawat = $this->getPengkajianNoRawat($frs);
+            if (\strlen($noRawat) > 30) {
+                return redirect()->back()->withInput()->with('error', 'Nomor registrasi melebihi panjang kolom no_rawat.');
+            }
+
+            $existingAssessment = $this->pengkajianAwalMedisModel
+                ->where('no_rawat', $noRawat)
+                ->first();
+            $selectedDoctorId = $id_user_dokter > 0
+                ? $id_user_dokter
+                : ($existingAssessment['dokter_id'] ?? null);
+            $gender = $data['bg_gender_anatomy'] ?? ($existingAssessment['bg_gender_anatomy'] ?? null);
+            if (!\in_array($gender, ['L', 'P'], true)) {
+                $gender = $existingAssessment['bg_gender_anatomy'] ?? null;
+            }
+
+            $assessmentData = [
+                'no_rawat' => $noRawat,
+                'dokter_id' => $selectedDoctorId,
+                'waktu_pengkajian' => date('Y-m-d H:i:s'),
+                'keluhan_utama' => $data['keluhan_utama'] ?? ($existingAssessment['keluhan_utama'] ?? null),
+                'riwayat_penyakit' => $data['riwayat_penyakit'] ?? ($existingAssessment['riwayat_penyakit'] ?? null),
+                'riwayat_pengobatan' => $data['riwayat_pengobatan'] ?? ($existingAssessment['riwayat_pengobatan'] ?? null),
+                'bg_gender_anatomy' => $gender,
+                'diagnosis' => $data['diagnosis'] ?? ($existingAssessment['diagnosis'] ?? null),
+                'terapi_tindakan' => $data['terapi_tindakan'] ?? ($existingAssessment['terapi_tindakan'] ?? null),
+                'rencana_kerja' => $data['rencana_kerja'] ?? ($existingAssessment['rencana_kerja'] ?? null),
+                'catatan_penting' => $data['catatan_penting'] ?? ($existingAssessment['catatan_penting'] ?? null),
+            ];
+            $physicalImage = trim((string) ($data['pemeriksaan_fisik_gambar'] ?? ''));
+            if ($physicalImage !== '') {
+                $assessmentData['pemeriksaan_fisik_gambar'] = $physicalImage;
+            } elseif (!$existingAssessment) {
+                $assessmentData['pemeriksaan_fisik_gambar'] = null;
+            }
+
+            $assessmentSaved = $existingAssessment
+                ? $this->pengkajianAwalMedisModel->update($existingAssessment['id'], $assessmentData)
+                : $this->pengkajianAwalMedisModel->insert($assessmentData);
+
+            if (!$assessmentSaved) {
+                log_message(
+                    'error',
+                    '[PENGKAJIAN AWAL MEDIS] Gagal menyimpan untuk no_rawat ' . $noRawat . ': '
+                    . json_encode($this->pengkajianAwalMedisModel->errors())
+                );
+                return redirect()->back()->withInput()->with('error', 'Gagal menyimpan pengkajian awal medis.');
+            }
+
+            unset(
+                $data['keluhan_utama'],
+                $data['riwayat_penyakit'],
+                $data['riwayat_pengobatan'],
+                $data['bg_gender_anatomy'],
+                $data['pemeriksaan_fisik_gambar'],
+                $data['diagnosis'],
+                $data['terapi_tindakan'],
+                $data['rencana_kerja'],
+                $data['catatan_penting']
+            );
+        }
         
         // update pembacaan
         $id_pembacaan_frs = $data['id_pembacaan_frs'] ?? null;
@@ -869,7 +986,6 @@ class FrsController extends BaseController
             }
         }
         // Simpan nilai redirect lalu hapus dari array $data (biar tidak ikut update frs)
-        $redirect = $data['redirect'] ?? null;
         unset($data['redirect']);
 
         // Jika masih ada sisa field lain selain redirect → update ke frs
